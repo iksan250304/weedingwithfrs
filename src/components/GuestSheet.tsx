@@ -8,7 +8,7 @@ type Props = { guest: Guest | null; defaultSide: string; onClose: () => void; on
 export default function GuestSheet({ guest, defaultSide, onClose, onSaved }: Props) {
   const sb = useMemo(() => createClient(), []);
   const [f, setF] = useState({
-    name: guest?.name ?? '', side: guest?.side ?? defaultSide, grp: guest?.grp ?? 'keluarga_dekat',
+    name: guest?.name ?? '', side: guest?.side ?? defaultSide, grp: guest?.grp ?? 'keluarga_dekat', invite: guest?.invite ?? 'digital',
     pax: String(guest?.pax ?? 1), note: guest?.note ?? '',
     batik: String(guest ? guest.batik : 1), kebaya: String(guest?.kebaya ?? 0),
     size_batik: guest?.size_batik ?? '', size_kebaya: guest?.size_kebaya ?? '',
@@ -28,7 +28,7 @@ export default function GuestSheet({ guest, defaultSide, onClose, onSaved }: Pro
       name: f.name.trim(), side: f.side, grp: f.grp, pax: Math.max(1, Math.floor(Number(f.pax)) || 1), phone: guest?.phone ?? '',
       dresscode: dress, batik: dress ? nB : 0, kebaya: dress ? nK : 0,
       size_batik: dress && nB ? f.size_batik.trim() : '', size_kebaya: dress && nK ? f.size_kebaya.trim() : '',
-      given: dress ? (guest?.given ?? false) : false, note: f.note.trim(),
+      given: dress ? (guest?.given ?? false) : false, invite: f.invite, note: f.note.trim(),
     };
     const { data, error } = guest
       ? await sb.from('wedding_guests').update(row).eq('id', guest.id).select().single()
@@ -48,7 +48,14 @@ export default function GuestSheet({ guest, defaultSide, onClose, onSaved }: Pro
         <div className="flex gap-2">
           {SIDES.map((s) => (
             <button type="button" key={s.k} onClick={() => set('side', s.k)}
-              className={`min-h-[46px] flex-1 rounded-2xl border-2 text-[13px] font-bold ${f.side === s.k ? 'border-acc bg-acc text-on' : 'border-line bg-card text-ink'}`}>{s.n}</button>
+              className={`min-h-[46px] min-w-0 flex-1 rounded-2xl border-2 px-2 text-[13px] font-bold leading-tight ${f.side === s.k ? 'border-acc bg-acc text-on' : 'border-line bg-card text-ink'}`}>{s.n}</button>
+          ))}
+        </div>
+        <span className="lbl">Jenis undangan</span>
+        <div className="flex gap-2">
+          {[['fisik', 'Undangan fisik'], ['digital', 'Undangan digital']].map(([k, n]) => (
+            <button type="button" key={k} onClick={() => set('invite', k)}
+              className={`min-h-[46px] min-w-0 flex-1 rounded-2xl border-2 px-2 text-[13px] font-bold leading-tight ${f.invite === k ? 'border-acc bg-acc text-on' : 'border-line bg-card text-ink'}`}>{n}</button>
           ))}
         </div>
         <label className="lbl" htmlFor="gg">Kelompok</label>
@@ -63,7 +70,7 @@ export default function GuestSheet({ guest, defaultSide, onClose, onSaved }: Pro
         </label>
         {dress && (
           <div className="mt-1 rounded-2xl bg-soft p-3">
-            <div className="grid gap-x-2.5 min-[381px]:grid-cols-2">
+            <div className="grid gap-x-2.5 min-[420px]:grid-cols-2">
               <div><label className="lbl !mt-1" htmlFor="gb">Batik (laki-laki)</label>
                 <input id="gb" className="field" type="number" inputMode="numeric" min={0} value={f.batik} onChange={(e) => set('batik', e.target.value)} /></div>
               <div><label className="lbl !mt-1" htmlFor="gk">Kebaya (perempuan)</label>
@@ -79,9 +86,8 @@ export default function GuestSheet({ guest, defaultSide, onClose, onSaved }: Pro
         <label className="lbl" htmlFor="gx">Catatan</label>
         <textarea id="gx" className="field" rows={2} placeholder="Alamat kirim baju, hubungan keluarga" value={f.note} onChange={(e) => set('note', e.target.value)} />
         <p role="alert" className="mt-2 min-h-[20px] text-[13px] font-bold text-hi">{err}</p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Batal</button>
-          <span className="flex-1" />
           <button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan tamu'}</button>
         </div>
       </form>

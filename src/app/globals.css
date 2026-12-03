@@ -25,7 +25,7 @@
 
 @layer base{
   *{-webkit-tap-highlight-color:transparent}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;overflow-x:hidden}
   body{@apply bg-bg font-sans font-normal text-ink;min-height:100dvh;overflow-x:hidden;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
   body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     background:radial-gradient(60vmax 60vmax at 8% -8%,var(--b1),transparent 62%),radial-gradient(50vmax 50vmax at 100% 22%,var(--b2),transparent 62%),radial-gradient(60vmax 60vmax at 28% 112%,var(--b3),transparent 62%)}
@@ -61,8 +61,8 @@
 
   .card{@apply mt-3 rounded-[22px] p-3.5}
   .chip{@apply inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold text-ink}
-  .ib{@apply grid h-11 w-11 shrink-0 place-items-center rounded-full p-0 text-ink active:scale-90}
-  .btn{@apply inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold no-underline disabled:opacity-60}
+  .ib{@apply grid h-10 w-10 min-[380px]:h-11 min-[380px]:w-11 shrink-0 place-items-center rounded-full p-0 text-ink active:scale-90}
+  .btn{@apply inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-center text-[13px] font-bold leading-tight no-underline disabled:opacity-60}
   .mini{@apply grid h-[42px] w-[42px] place-items-center rounded-full p-0 text-mute active:bg-soft}
   .lbl{@apply mb-1 mt-3 block text-[13px] font-bold text-mute}
   .field{@apply min-h-[46px] w-full rounded-2xl px-3.5 py-3 text-base text-ink outline-none;

@@ -45,6 +45,7 @@ create table if not exists public.wedding_guests (
   size_batik text default '',
   size_kebaya text default '',
   given boolean default false,
+  invite text not null default 'digital' check (invite in ('fisik','digital')),
   note text default '',
   created_at timestamptz default now()
 );

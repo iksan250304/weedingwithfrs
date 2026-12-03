@@ -1,4 +1,4 @@
-import { Budget, CATS, GROUPS, Guest, Item, PRIO, SIDES, bajuOf, batikOf, budgetTotal, dressText, groupName, kebayaOf, paxOf, rp, sideName, sumOf } from '@/lib/utils';
+import { Budget, CATS, GROUPS, Guest, Item, PRIO, SIDES, bajuOf, batikOf, budgetTotal, dressText, inviteLabel, groupName, kebayaOf, paxOf, rp, sideName, sumOf } from '@/lib/utils';
 
 const th = 'border border-neutral-400 bg-[#DDD9CE] px-2 py-1 text-left';
 const td = 'break-words border border-neutral-400 px-2 py-1 align-top';
@@ -40,7 +40,7 @@ export default function PrintReport({ items, budget, guests, view, mode }: { ite
   );
 }
 
-export type PrintMode = 'dress' | 'regular' | 'all';
+export type PrintMode = 'dress' | 'regular' | 'all' | 'fisik' | 'digital';
 const sideTitle = 'mb-1.5 mt-5 border-b border-[#3C2415] pb-0.5 text-[17px] text-[#3C2415]';
 const byName = (a: Guest, b: Guest) => a.name.localeCompare(b.name);
 const byGroup = (a: Guest, b: Guest) => GROUPS.findIndex((x) => x.k === a.grp) - GROUPS.findIndex((x) => x.k === b.grp) || byName(a, b);
@@ -50,9 +50,11 @@ const today = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', mon
 function GuestPrint({ guests, mode }: { guests: Guest[]; mode: PrintMode }) {
   return (
     <section className="hidden bg-white p-0 font-sans text-xs text-black print:block">
-      {mode !== 'regular' && <DressDoc list={guests.filter((g) => g.dresscode)} />}
+      {(mode === 'dress' || mode === 'all') && <DressDoc list={guests.filter((g) => g.dresscode)} />}
       {mode === 'all' && <div className="break-before-page" />}
-      {mode !== 'dress' && <RegularDoc list={guests.filter((g) => !g.dresscode)} />}
+      {(mode === 'regular' || mode === 'all') && <RegularDoc list={guests.filter((g) => !g.dresscode)} title="Daftar Tamu Undangan (Tanpa Dresscode)" showInvite />}
+      {mode === 'fisik' && <RegularDoc list={guests.filter((g) => g.invite === 'fisik')} title="Daftar Penerima Undangan Fisik" />}
+      {mode === 'digital' && <DigitalDoc list={guests.filter((g) => g.invite === 'digital')} />}
     </section>
   );
 }
@@ -78,16 +80,16 @@ function DressDoc({ list }: { list: Guest[] }) {
           <div key={s.k}>
             <h2 className={sideTitle}>{s.n} ({bajuOf(l)} baju, {l.length} undangan)</h2>
             <table className="w-full border-collapse"><tbody>
-              {head(['No', 'Nama', 'Kelompok', 'Batik', 'Ukuran batik', 'Kebaya', 'Ukuran kebaya', ...(showPhone ? ['Kontak'] : []), 'Status'])}
+              {head(['No', 'Nama', 'Kelompok', 'Undangan', 'Batik', 'Ukuran batik', 'Kebaya', 'Ukuran kebaya', ...(showPhone ? ['Kontak'] : []), 'Status'])}
               {l.map((g, n) => (
                 <tr key={g.id} className="break-inside-avoid">
                   <td className={td}>{n + 1}</td><td className={td}>{g.name}</td><td className={td}>{groupName(g.grp)}</td>
-                  <td className={td}>{g.batik}</td><td className={td}>{g.size_batik || '-'}</td>
+                  <td className={td}>{inviteLabel(g.invite)}</td><td className={td}>{g.batik}</td><td className={td}>{g.size_batik || '-'}</td>
                   <td className={td}>{g.kebaya}</td><td className={td}>{g.size_kebaya || '-'}</td>
                   {showPhone && <td className={td}>{g.phone || '-'}</td>}<td className={td}>{g.given ? 'Sudah diberikan' : 'Belum diberikan'}</td>
                 </tr>
               ))}
-              <tr className="font-bold"><td className={td} colSpan={3}>Total {s.n}</td><td className={td}>{batikOf(l)}</td><td className={td} /><td className={td}>{kebayaOf(l)}</td><td className={td} colSpan={showPhone ? 3 : 2} /></tr>
+              <tr className="font-bold"><td className={td} colSpan={4}>Total {s.n}</td><td className={td}>{batikOf(l)}</td><td className={td} /><td className={td}>{kebayaOf(l)}</td><td className={td} colSpan={showPhone ? 3 : 2} /></tr>
             </tbody></table>
           </div>
         );
@@ -97,11 +99,11 @@ function DressDoc({ list }: { list: Guest[] }) {
   );
 }
 
-function RegularDoc({ list }: { list: Guest[] }) {
+function RegularDoc({ list, title, showInvite = false }: { list: Guest[]; title: string; showInvite?: boolean }) {
   const showPhone = list.some((g) => g.phone);
   return (
     <div>
-      <h1 className="text-2xl">Daftar Tamu Undangan (Tanpa Dresscode): Wedding Planner</h1>
+      <h1 className="text-2xl">{title}: Wedding Planner</h1>
       <p className="mb-2">Dicetak {today()}</p>
       <table className="w-full border-collapse"><tbody>
         {head(['Total tamu', ...SIDES.map((s) => s.n)])}
@@ -117,19 +119,34 @@ function RegularDoc({ list }: { list: Guest[] }) {
           <div key={s.k}>
             <h2 className={sideTitle}>{s.n} ({paxOf(l)} orang, {l.length} undangan)</h2>
             <table className="w-full border-collapse"><tbody>
-              {head(['No', 'Nama', 'Kelompok', 'Orang', ...(showPhone ? ['Kontak'] : []), 'Catatan'])}
+              {head(['No', 'Nama', 'Kelompok', ...(showInvite ? ['Undangan'] : []), 'Orang', ...(showPhone ? ['Kontak'] : []), 'Catatan'])}
               {l.map((g, n) => (
                 <tr key={g.id} className="break-inside-avoid">
                   <td className={td}>{n + 1}</td><td className={td}>{g.name}</td><td className={td}>{groupName(g.grp)}</td>
-                  <td className={td}>{g.pax}</td>{showPhone && <td className={td}>{g.phone || '-'}</td>}<td className={td}>{g.note || '-'}</td>
+                  {showInvite && <td className={td}>{inviteLabel(g.invite)}</td>}<td className={td}>{g.pax}</td>{showPhone && <td className={td}>{g.phone || '-'}</td>}<td className={td}>{g.note || '-'}</td>
                 </tr>
               ))}
-              <tr className="font-bold"><td className={td} colSpan={3}>Total {s.n}</td><td className={td}>{paxOf(l)}</td><td className={td} colSpan={showPhone ? 2 : 1} /></tr>
+              <tr className="font-bold"><td className={td} colSpan={showInvite ? 4 : 3}>Total {s.n}</td><td className={td}>{paxOf(l)}</td><td className={td} colSpan={showPhone ? 2 : 1} /></tr>
             </tbody></table>
           </div>
         );
       })}
-      {!list.length && <p className="mt-4">Belum ada tamu biasa.</p>}
+      {!list.length && <p className="mt-4">Belum ada tamu pada daftar ini.</p>}
+    </div>
+  );
+}
+
+function DigitalDoc({ list }: { list: Guest[] }) {
+  const names = [...list].sort(byName);
+  return (
+    <div>
+      <h1 className="text-2xl">Daftar Penerima Undangan Digital: Wedding Planner</h1>
+      <p className="mb-2">Dicetak {today()} · {names.length} undangan</p>
+      <table className="w-full border-collapse"><tbody>
+        {head(['Nama'])}
+        {names.map((g) => <tr key={g.id} className="break-inside-avoid"><td className={td}>{g.name}</td></tr>)}
+      </tbody></table>
+      {!names.length && <p className="mt-4">Belum ada penerima undangan digital.</p>}
     </div>
   );
 }

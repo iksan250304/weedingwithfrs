@@ -12,7 +12,6 @@ import BudgetSheet from './BudgetSheet';
 import PrintReport, { type PrintMode } from './PrintReport';
 import GuestsPanel from './GuestsPanel';
 import GuestSheet from './GuestSheet';
-import ScanSheet from './ScanSheet';
 import SelectBar from './SelectBar';
 import ConfirmDelete from './ConfirmDelete';
 
@@ -39,7 +38,6 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
   const [selectMode, setSelectMode] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [confirmDel, setConfirmDel] = useState(false);
-  const [scan, setScan] = useState<'items' | 'guests' | null>(null);
   useEffect(() => { setSel(new Set()); }, [filter, gFilter, q, view]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -110,6 +108,27 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
     exitSelect();
     say(`${ids.length} catatan dihapus`);
   }
+  async function setInvite(ids: string[], invite: 'fisik' | 'digital') {
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await sb.from('wedding_guests').update({ invite }).in('id', ids.slice(i, i + 100));
+      if (error) return say('Gagal mengubah: ' + error.message);
+    }
+    const s = new Set(ids);
+    setGuests((l) => l.map((g) => (s.has(g.id) ? { ...g, invite } : g)));
+    say(`${ids.length} tamu menjadi undangan ${invite}`);
+  }
+  function exportDigital() {
+    const names = guests.filter((g) => g.invite === 'digital').map((g) => g.name).sort((a, b) => a.localeCompare(b));
+    if (!names.length) return say('Belum ada penerima undangan digital');
+    const csv = '\ufeffNama\r\n' + names.map((n) => `"${n.replace(/"/g, '""')}"`).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'undangan-digital.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    setPrintMenu(false);
+  }
   async function logout() {
     await sb.auth.signOut();
     router.replace('/login');
@@ -129,12 +148,15 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
     .sort((a, b) => Number(a.done) - Number(b.done) || a.prio - b.prio || a.created_at.localeCompare(b.created_at));
   const catBudget = filter !== 'all' ? Number(budget.cats[filter]) || 0 : 0;
   const catSpent = sumOf(items.filter((i) => i.cat === filter && i.done));
+  const selItems = items.filter((i) => sel.has(i.id));
+  const selCost = sumOf(selItems);
+  const listCost = sumOf(list);
 
   return (
     <>
       <div className="print:hidden">
-        <main className="mx-auto max-w-[560px] px-3.5 pb-[104px] pt-3.5">
-          <header className="flex items-center gap-2">
+        <main className="mx-auto max-w-[560px] px-3.5 pb-[110px] pt-3.5">
+          <header className="flex items-center gap-1.5 min-[380px]:gap-2">
             <Logo cls="hidden h-14 w-auto shrink-0 text-acc min-[400px]:block" />
             <div className="min-w-0 flex-1">
               <h1 className="text-[clamp(30px,9vw,38px)] leading-[.95]">Wedding Planner</h1>
@@ -158,15 +180,12 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
           {searchOn && <input autoFocus type="search" className="field mt-3" placeholder={view === 'needs' ? 'Cari barang, vendor, atau toko' : 'Cari nama tamu atau catatan'} value={q} onChange={(e) => setQ(e.target.value)} />}
 
           {!selectMode && (
-            <div className="mt-3 flex gap-2">
-              <button className="btn min-h-[46px] flex-1" onClick={() => setScan(view === 'needs' ? 'items' : 'guests')}><Icon name="scan" />Scan dengan AI</button>
-              <button className="btn btn-ghost min-h-[46px]" onClick={() => { setSelectMode(true); setSel(new Set()); }}><Icon name="check" />Pilih</button>
-            </div>
+            <button className="btn btn-ghost mt-3 min-h-[46px] w-full" onClick={() => { setSelectMode(true); setSel(new Set()); }}><Icon name="check" />Pilih banyak atau pilih semua</button>
           )}
 
           {view === 'guests' ? (
             <GuestsPanel guests={guests} q={q} filter={gFilter} setFilter={setGFilter} onGiven={toggleGiven} onEdit={setGSheet} onDelete={removeGuest}
-              selectMode={selectMode} sel={sel} onPick={pick} onPickAll={pickAll} onAskDelete={() => setConfirmDel(true)} onExit={exitSelect} />
+              selectMode={selectMode} sel={sel} onPick={pick} onPickAll={pickAll} onAskDelete={() => setConfirmDel(true)} onExit={exitSelect} onSetInvite={setInvite} />
           ) : (<>
           <section className="glass-dark relative mt-3.5 overflow-hidden rounded-[26px] p-[18px]">
             <Icon name="heart" fill cls="pointer-events-none absolute -right-2 -top-2 h-24 w-24 rotate-12 opacity-[.13]" />
@@ -193,6 +212,7 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
 
           {selectMode && (
             <SelectBar total={list.length} count={list.filter((i) => sel.has(i.id)).length} onCancel={exitSelect} onDelete={() => setConfirmDel(true)}
+              info={<>Biaya terpilih: <b className="text-ink">{rp(selCost)}</b> dari {rp(listCost)} (yang tampil){selItems.some((i) => i.done) ? ` · sudah dibeli ${rp(sumOf(selItems.filter((i) => i.done)))}` : ''}</>}
               onToggleAll={() => pickAll(list.map((i) => i.id), !(list.length > 0 && list.every((i) => sel.has(i.id))))} />
           )}
           {list.length ? list.map((it) => (
@@ -219,20 +239,23 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
         )}
         {printMenu && (
           <div className="fixed inset-0 z-20 flex items-end justify-center bg-[rgba(40,22,12,.4)] backdrop-blur-sm" onClick={(e) => e.target === e.currentTarget && setPrintMenu(false)}>
-            <div className="w-full max-w-[560px] glass-sheet rounded-t-[28px] px-4 pt-5 pb-[calc(24px+env(safe-area-inset-bottom,0px))]">
+            <div className="max-h-[92dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain glass-sheet rounded-t-[28px] px-4 pt-5 pb-[calc(24px+env(safe-area-inset-bottom,0px))]">
               <h2 className="text-[32px]">Cetak daftar tamu</h2>
               <p className="mb-3 text-sm text-mute">Pilih dokumen yang mau dicetak.</p>
               {([
                 ['dress', 'Penerima dresscode', `${guests.filter((g) => g.dresscode).length} undangan, ${bajuOf(guests.filter((g) => g.dresscode))} baju`],
                 ['regular', 'Tamu biasa (tanpa dresscode)', `${guests.filter((g) => !g.dresscode).length} undangan, ${paxOf(guests.filter((g) => !g.dresscode))} orang`],
-                ['all', 'Keduanya, halaman terpisah', 'Dresscode dulu, lalu tamu biasa'],
+                ['digital', 'Undangan digital (hanya nama)', `${guests.filter((g) => g.invite === 'digital').length} undangan`],
+                ['fisik', 'Undangan fisik', `${guests.filter((g) => g.invite === 'fisik').length} undangan`],
+                ['all', 'Dresscode + tamu biasa, halaman terpisah', 'Dresscode dulu, lalu tamu biasa'],
               ] as const).map(([m, n, sub]) => (
                 <button key={m} className="mb-2 flex min-h-[58px] w-full flex-col items-start justify-center glass rounded-2xl px-4 text-left active:scale-[.99]"
                   onClick={() => { setPrintMode(m); setPrintMenu(false); setTimeout(() => window.print(), 150); }}>
                   <b>{n}</b><span className="text-[13px] text-mute">{sub}</span>
                 </button>
               ))}
-              <button className="btn btn-ghost mt-1" onClick={() => setPrintMenu(false)}>Batal</button>
+              <button className="btn btn-ghost mb-2 w-full" onClick={exportDigital}>Unduh nama undangan digital (CSV)</button>
+              <button className="btn btn-ghost w-full" onClick={() => setPrintMenu(false)}>Batal</button>
             </div>
           </div>
         )}
@@ -242,12 +265,7 @@ export default function Planner({ email, initialItems, initialBudget, initialGue
         )}
         {budgetOpen && <BudgetSheet budget={budget} onClose={() => setBudgetOpen(false)} onSaved={(b) => { setBudget(b); setBudgetOpen(false); say('Budget disimpan'); }} />}
 
-        {scan && (
-          <ScanSheet kind={scan} defaultSide={gFilter === 'f' ? 'f' : 'i'} onClose={() => setScan(null)}
-            onItems={(rows) => { setItems((l) => [...l, ...rows]); setScan(null); say(`${rows.length} catatan ditambahkan`); }}
-            onGuests={(rows) => { setGuests((l) => [...l, ...rows]); setScan(null); say(`${rows.length} tamu ditambahkan`); }} />
-        )}
-        {confirmDel && <ConfirmDelete count={sel.size} noun={view === 'needs' ? 'catatan' : 'tamu'} onConfirm={bulkDelete} onCancel={() => setConfirmDel(false)} />}
+        {confirmDel && <ConfirmDelete count={sel.size} noun={view === 'needs' ? 'catatan' : 'tamu'} onConfirm={bulkDelete} extra={view === 'needs' ? `Total biaya catatan yang dihapus: ${rp(selCost)}` : undefined} onCancel={() => setConfirmDel(false)} />}
         {toast && (
           <div role="status" className="fixed bottom-[calc(88px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 max-w-[92vw] -translate-x-1/2 rounded-full bg-ink px-4 py-2.5 text-center text-[13px] font-bold text-bg">
             {toast.msg}
